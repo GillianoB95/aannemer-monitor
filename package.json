@@ -1,0 +1,14 @@
+{
+  "name": "aannemer-monitor",
+  "version": "1.0.0",
+  "description": "Urenregistratie met GPS voor aannemer en werkers over meerdere projecten",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node --no-warnings server.js"
+  },
+  "engines": { "node": ">=22.5" },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
