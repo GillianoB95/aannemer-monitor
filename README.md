@@ -2,6 +2,8 @@
 
 Eenvoudige web-app om een aannemer en zijn werkers in Suriname te volgen: in- en uitklokken met GPS, per project, en een beheerpaneel met uren en kosten.
 
+Zie **HANDLEIDING.md** voor de volledige gebruikershandleiding.
+
 ## Loonregels
 
 Iedereen heeft een **dagloon voor 8 uur**. Per dag gaat **1 uur pauze** (eigen rekening) van de geklokte tijd af, alleen als iemand die dag meer dan 5 uur heeft geklokt. Kosten = betaalde uren × dagloon ÷ 8. Bij meerdere diensten op een dag wordt de pauze naar rato over de projecten verdeeld. Deze regels zijn aan te passen onder **Instellingen**.
@@ -58,7 +60,7 @@ GPS werkt in de browser alleen via **https**. Hostingdiensten zoals Railway rege
 1. Maak een account op https://railway.app en een gratis GitHub-account.
 2. Zet deze map in een GitHub-repository (of upload hem via de Railway CLI).
 3. Railway: **New Project → Deploy from GitHub repo** → kies de repository. Railway herkent de Dockerfile.
-4. Voeg een **Volume** toe aan de service en koppel die aan `/data` (daar staat de database, zodat gegevens bewaard blijven bij updates).
+4. Voeg een **Volume** toe: rechtsklik op een lege plek van het project-canvas → "Volume" → koppel aan de service → mount path `/data`. Daar staat de database, zodat gegevens bewaard blijven bij updates. (Railway weigert een `VOLUME`-regel in de Dockerfile; daarom staat die er niet in.)
 5. Zet bij **Variables** eventueel `ADMIN_PIN` op een eigen pincode.
 6. Bij **Settings → Networking → Generate Domain** krijg je een https-adres. Dat adres deel je met de aannemer en de werkers.
 
