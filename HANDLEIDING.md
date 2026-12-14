@@ -28,7 +28,7 @@ Urenregistratie met GPS voor de hoofdaannemer en zijn werkers in Suriname, verde
 | Categorie | Standaard dagloon |
 |---|---|
 | Hoofdaannemer (Urrel) | SRD 5.000 |
-| Voorman | nog in te vullen (Instellingen → Categorieën) |
+| Voorman | SRD 2.000 |
 | Vakman | SRD 1.600 |
 | Halfwas | SRD 1.250 |
 | Handlanger | SRD 1.000 |

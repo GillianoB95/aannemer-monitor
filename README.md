@@ -11,7 +11,7 @@ Iedereen heeft een **dagloon voor 8 uur**. Per dag gaat **1 uur pauze** (eigen r
 | Categorie | Standaard dagloon |
 |---|---|
 | Hoofdaannemer (Urrel) | SRD 5.000 |
-| Voorman | nog in te vullen (Instellingen → Categorieën) |
+| Voorman | SRD 2.000 |
 | Vakman | SRD 1.600 |
 | Halfwas | SRD 1.250 |
 | Handlanger | SRD 1.000 |

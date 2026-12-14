@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS categories (
 
 // Standaardcategorieën met dagloon (SRD per dag van 8 uur). Beheerders kunnen ze in de app aanpassen en uitbreiden.
 export const DEFAULT_CATEGORIES = [
-  { name: 'Voorman', day_rate: 0 },
+  { name: 'Voorman', day_rate: 2000 },
   { name: 'Vakman', day_rate: 1600 },
   { name: 'Halfwas', day_rate: 1250 },
   { name: 'Handlanger', day_rate: 1000 },
@@ -133,4 +133,19 @@ if (db.prepare('SELECT COUNT(*) AS n FROM categories').get().n === 0) {
     insCat.run(r.category, 0, 99);
   }
   db.prepare(`DELETE FROM settings WHERE key LIKE 'rate_%'`).run();
+}
+
+// Eenmalige aanvullingen op een bestaande database. Veilig om bij elke start te draaien: bestaat het al, dan gebeurt er niets.
+const voorman = db.prepare(`SELECT * FROM categories WHERE name = 'Voorman'`).get();
+if (voorman && voorman.day_rate === 0) db.prepare('UPDATE categories SET day_rate = 2000 WHERE id = ?').run(voorman.id);
+const seedWorkers = [
+  // naam, gebruikersnaam, startpincode, categorie
+  ['Ali', 'ali', '1111', 'Voorman'],
+];
+for (const [name, username, pin, category] of seedWorkers) {
+  if (db.prepare('SELECT 1 FROM users WHERE lower(username) = lower(?)').get(username)) continue;
+  const cat = db.prepare('SELECT day_rate FROM categories WHERE name = ?').get(category);
+  db.prepare(`INSERT INTO users (name, username, pin_hash, role, category, day_rate) VALUES (?, ?, ?, 'werker', ?, ?)`)
+    .run(name, username, hashPin(pin), category, cat ? cat.day_rate : 0);
+  console.log(`Werker ${name} aangemaakt (gebruiker "${username}", pincode "${pin}").`);
 }
