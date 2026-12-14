@@ -49,6 +49,8 @@ Projecten die er al in staan: nr. 7, nr. 235, nr. 296, Resort, Dolly.
 
 ## 3. Werkers toevoegen
 
+De eerste werkers (Ali, Yohan, Chacour, Raoel, Jamall, Jur, Sumba, Timoty, Carlo, Opa) staan er al in. Hun gebruikersnaam is hun voornaam in kleine letters, hun startpincode is `1111`. Laat iedereen die bij de eerste keer inloggen wijzigen via **Pincode wijzigen**.
+
 1. **Gebruikers** → onderaan **Nieuwe gebruiker**.
 2. Vul in: naam, gebruikersnaam (kort, zonder spaties, bijv. `ramon`), pincode (4 tot 8 cijfers), rol **Werker**, categorie.
 3. Het dagloon wordt automatisch ingevuld op basis van de categorie. Pas het aan als deze persoon een ander loon heeft.
@@ -157,5 +159,5 @@ Na 8 foute pogingen wordt een telefoon 10 minuten geblokkeerd. Daarna gewoon opn
 
 - Node.js 22 met ingebouwde SQLite, Express, en een enkele pagina met gewone HTML/JavaScript. Geen externe database en geen frameworks.
 - Bestanden: `server.js` (API en kostenberekening), `db.js` (database en startgegevens), `public/` (de app zelf), `Dockerfile` (voor Railway).
-- Omgevingsvariabelen: `PORT` (standaard 3000), `DATA_DIR` (standaard `./data`, in Docker `/data`), `ADMIN_PIN`, `TZ_LOCAL` (standaard `America/Paramaribo`).
+- Omgevingsvariabelen: `PORT` (standaard 3000), `DATA_DIR` (standaard `./data`, in Docker `/data`), `ADMIN_PIN`, `START_PIN` (startpincode van vooraf aangemaakte werkers, standaard 1111), `TZ_LOCAL` (standaard `America/Paramaribo`).
 - Lokaal draaien: `npm install` en daarna `npm start`, open http://localhost:3000.

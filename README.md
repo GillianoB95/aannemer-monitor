@@ -96,6 +96,7 @@ Open het adres in Chrome/Safari, en kies "Toevoegen aan beginscherm". Dan staat 
 | `PORT`     | Poort waarop de app draait | 3000 |
 | `DATA_DIR` | Map voor de database | `./data` (in Docker: `/data`) |
 | `ADMIN_PIN`| Pincode van de eerste beheerder | 1234 |
+| `START_PIN`| Startpincode van de werkers die bij de eerste start worden aangemaakt | 1111 |
 | `TZ_LOCAL` | Tijdzone voor dagen en tijden | America/Paramaribo |
 
 ## Techniek

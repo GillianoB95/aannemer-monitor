@@ -138,14 +138,26 @@ if (db.prepare('SELECT COUNT(*) AS n FROM categories').get().n === 0) {
 // Eenmalige aanvullingen op een bestaande database. Veilig om bij elke start te draaien: bestaat het al, dan gebeurt er niets.
 const voorman = db.prepare(`SELECT * FROM categories WHERE name = 'Voorman'`).get();
 if (voorman && voorman.day_rate === 0) db.prepare('UPDATE categories SET day_rate = 2000 WHERE id = ?').run(voorman.id);
+// Werkers die bij de eerste start worden aangemaakt. Startpincode voor allemaal: omgevingsvariabele START_PIN (standaard 1111).
+// Iedere werker wijzigt die zelf bij de eerste keer inloggen (knop "Pincode wijzigen"), of de beheerder doet het onder Gebruikers.
+const START_PIN = process.env.START_PIN || '1111';
 const seedWorkers = [
-  // naam, gebruikersnaam, startpincode, categorie
-  ['Ali', 'ali', '1111', 'Voorman'],
+  // naam, gebruikersnaam, categorie
+  ['Ali', 'ali', 'Voorman'],
+  ['Yohan', 'yohan', 'Vakman'],
+  ['Chacour', 'chacour', 'Vakman'],
+  ['Raoel', 'raoel', 'Handlanger'],
+  ['Jamall', 'jamall', 'Handlanger'],
+  ['Jur', 'jur', 'Vakman'],
+  ['Sumba', 'sumba', 'Vakman'],
+  ['Timoty', 'timoty', 'Vakman'],
+  ['Carlo', 'carlo', 'Handlanger'],
+  ['Opa', 'opa', 'Handlanger'],
 ];
-for (const [name, username, pin, category] of seedWorkers) {
+for (const [name, username, category] of seedWorkers) {
   if (db.prepare('SELECT 1 FROM users WHERE lower(username) = lower(?)').get(username)) continue;
   const cat = db.prepare('SELECT day_rate FROM categories WHERE name = ?').get(category);
   db.prepare(`INSERT INTO users (name, username, pin_hash, role, category, day_rate) VALUES (?, ?, ?, 'werker', ?, ?)`)
-    .run(name, username, hashPin(pin), category, cat ? cat.day_rate : 0);
-  console.log(`Werker ${name} aangemaakt (gebruiker "${username}", pincode "${pin}").`);
+    .run(name, username, hashPin(START_PIN), category, cat ? cat.day_rate : 0);
+  console.log(`Werker ${name} aangemaakt (gebruiker "${username}", startpincode).`);
 }
