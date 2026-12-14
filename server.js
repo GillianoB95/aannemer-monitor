@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { db, CATEGORIES, DEFAULT_SETTINGS, hashPin, verifyPin } from './db.js';
+import { db, DEFAULT_SETTINGS, allCategories, categoryNames, hashPin, verifyPin } from './db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -82,7 +82,8 @@ function payRules() {
   const st = allSettings();
   return { hoursPerDay: num(st.hours_per_day, 8) || 8, breakHours: num(st.break_hours, 1) || 0, breakAfter: num(st.break_after_hours, 5) || 0 };
 }
-function categoryRate(cat) { return num(getSetting(`rate_${cat}`), 0) || 0; }
+function categoryRate(cat) { const c = db.prepare('SELECT day_rate FROM categories WHERE name = ?').get(cat); return c ? c.day_rate : 0; }
+const publicCategories = () => allCategories().filter(c => c.active).map(c => ({ name: c.name, day_rate: c.day_rate }));
 
 // Simpele bescherming tegen pincodes raden
 const attempts = new Map();
@@ -123,7 +124,7 @@ app.post('/api/logout', (req, res) => {
   res.json({ ok: true });
 });
 app.get('/api/me', auth, (req, res) => {
-  res.json({ user: publicUser(req.user), today: localDate(), currency: getSetting('currency'), categories: CATEGORIES, settings: allSettings() });
+  res.json({ user: publicUser(req.user), today: localDate(), currency: getSetting('currency'), categories: publicCategories(), settings: allSettings() });
 });
 app.post('/api/me/pin', auth, (req, res) => {
   const { oldPin, newPin } = req.body || {};
@@ -357,7 +358,10 @@ function buildReport(from, to, projectFilter) {
     aannemer_hours: round2(a.aannemer_hours + sm.aannemer_hours), aannemer_cost: round2(a.aannemer_cost + sm.aannemer_cost), total: round2(a.total + sm.total), open_shifts: a.open_shifts + sm.open_shifts,
   }), { worker_hours: 0, worker_paid_hours: 0, worker_cost: 0, aannemer_hours: 0, aannemer_cost: 0, total: 0, open_shifts: 0 });
   totals.aannemer_days = dayList.length;
-  return { from, to, projects, summary: summaryList, shifts: shiftList, aannemerDays: dayList, totals, categories: CATEGORIES, rules };
+  const used = new Set(shifts.filter(s => s.role === 'werker' && s.category).map(s => s.category));
+  const categories = allCategories().filter(c => c.active || used.has(c.name)).map(c => c.name);
+  for (const c of used) if (!categories.includes(c)) categories.push(c);
+  return { from, to, projects, summary: summaryList, shifts: shiftList, aannemerDays: dayList, totals, categories, rules };
 }
 
 function rangeFromQuery(q) {
@@ -377,6 +381,7 @@ app.get('/api/admin/export.csv', auth, adminOnly, (req, res) => {
   const r = buildReport(from, to, project);
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const fmtT = (iso) => iso ? new Intl.DateTimeFormat('nl-NL', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '';
+  const CATEGORIES = r.categories;
   const lines = [['Datum', 'Naam', 'Rol', 'Categorie', 'Project', 'Start', 'Einde', 'Geklokt', 'Betaald (na pauze)', 'Dagloon', 'Kosten', 'GPS start', 'GPS einde', 'Opmerking'].map(esc).join(';')];
   for (const s of r.shifts) {
     lines.push([s.work_date, s.user_name, s.role, s.category || '', s.project_name || (s.role === 'aannemer' ? 'meerdere' : ''), fmtT(s.start_at), fmtT(s.end_at),
@@ -440,7 +445,7 @@ app.post('/api/admin/users', auth, adminOnly, (req, res) => {
   if (!/^[a-zA-Z0-9._-]{2,30}$/.test(username)) return res.status(400).json({ error: 'Gebruikersnaam: 2-30 letters/cijfers, zonder spaties' });
   if (!/^\d{4,8}$/.test(String(pin || ''))) return res.status(400).json({ error: 'Pincode: 4 tot 8 cijfers' });
   if (!['admin', 'aannemer', 'werker'].includes(role)) return res.status(400).json({ error: 'Ongeldige rol' });
-  if (role === 'werker' && !CATEGORIES.includes(category)) return res.status(400).json({ error: 'Kies een categorie' });
+  if (role === 'werker' && !categoryNames(true).includes(category)) return res.status(400).json({ error: 'Kies een categorie' });
   try {
     const rate = day_rate !== undefined && day_rate !== '' ? num(day_rate, 0) : (role === 'werker' ? categoryRate(category) : 0);
     const info = db.prepare(`INSERT INTO users (name, username, pin_hash, role, category, hourly_rate, day_rate) VALUES (?, ?, ?, ?, ?, 0, ?)`)
@@ -456,7 +461,7 @@ app.put('/api/admin/users/:id', auth, adminOnly, (req, res) => {
   if (!u) return res.status(404).json({ error: 'Gebruiker niet gevonden' });
   const { name, category, hourly_rate, day_rate, active, pin } = req.body || {};
   if (pin !== undefined && pin !== '' && !/^\d{4,8}$/.test(String(pin))) return res.status(400).json({ error: 'Pincode: 4 tot 8 cijfers' });
-  if (u.role === 'werker' && category !== undefined && !CATEGORIES.includes(category)) return res.status(400).json({ error: 'Ongeldige categorie' });
+  if (u.role === 'werker' && category !== undefined && category !== u.category && !categoryNames(true).includes(category)) return res.status(400).json({ error: 'Ongeldige categorie' });
   if (u.id === req.user.id && active === 0) return res.status(400).json({ error: 'Je kunt jezelf niet deactiveren' });
   db.prepare(`UPDATE users SET name = ?, category = ?, hourly_rate = ?, day_rate = ?, active = ?, pin_hash = ? WHERE id = ?`).run(
     name !== undefined ? String(name).trim() : u.name,
@@ -485,6 +490,37 @@ app.put('/api/admin/projects/:id', auth, adminOnly, (req, res) => {
     db.prepare('UPDATE projects SET name = ?, active = ? WHERE id = ?').run(name ? String(name).trim() : p.name, active !== undefined ? (active ? 1 : 0) : p.active, p.id);
     res.json({ ok: true });
   } catch (e) { res.status(400).json({ error: 'Projectnaam bestaat al' }); }
+});
+
+// ---------- Categorieën beheren ----------
+app.get('/api/admin/categories', auth, adminOnly, (req, res) => {
+  const counts = Object.fromEntries(db.prepare(`SELECT category, COUNT(*) AS n FROM users WHERE role = 'werker' AND active = 1 GROUP BY category`).all().map(r => [r.category, r.n]));
+  res.json(allCategories().map(c => ({ ...c, users: counts[c.name] || 0 })));
+});
+app.post('/api/admin/categories', auth, adminOnly, (req, res) => {
+  const name = String(req.body?.name || '').trim();
+  if (!name || name.length > 40) return res.status(400).json({ error: 'Naam is verplicht (max. 40 tekens)' });
+  const rate = num(req.body?.day_rate, 0);
+  if (rate === null || rate < 0) return res.status(400).json({ error: 'Dagloon ongeldig' });
+  const order = (db.prepare('SELECT MAX(sort_order) AS m FROM categories').get().m || 0) + 1;
+  try { db.prepare('INSERT INTO categories (name, day_rate, sort_order) VALUES (?, ?, ?)').run(name, rate, order); res.json({ ok: true }); }
+  catch (e) { res.status(400).json({ error: 'Categorie bestaat al' }); }
+});
+app.put('/api/admin/categories/:id', auth, adminOnly, (req, res) => {
+  const c = db.prepare('SELECT * FROM categories WHERE id = ?').get(num(req.params.id));
+  if (!c) return res.status(404).json({ error: 'Categorie niet gevonden' });
+  const { name, day_rate, active } = req.body || {};
+  const newName = name !== undefined ? String(name).trim() : c.name;
+  if (!newName || newName.length > 40) return res.status(400).json({ error: 'Naam is verplicht (max. 40 tekens)' });
+  const rate = day_rate !== undefined ? num(day_rate) : c.day_rate;
+  if (rate === null || rate < 0) return res.status(400).json({ error: 'Dagloon ongeldig' });
+  db.exec('BEGIN');
+  try {
+    db.prepare('UPDATE categories SET name = ?, day_rate = ?, active = ? WHERE id = ?').run(newName, rate, active !== undefined ? (active ? 1 : 0) : c.active, c.id);
+    if (newName !== c.name) db.prepare('UPDATE users SET category = ? WHERE category = ?').run(newName, c.name); // hernoemen werkt door bij de werkers
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); if (String(e.message).includes('UNIQUE')) return res.status(400).json({ error: 'Categorie bestaat al' }); throw e; }
+  res.json({ ok: true });
 });
 
 // ---------- Instellingen ----------

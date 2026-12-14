@@ -4,7 +4,7 @@ const TZ_OFFSET = '-03:00'; // Suriname kent geen zomertijd
 const $ = (sel, root = document) => root.querySelector(sel);
 const app = $('#app');
 const modalRoot = $('#modal-root');
-let ME = null, CURRENCY = 'SRD', CATEGORIES = [], PROJECTS = [], USERS = [], SETTINGS = {};
+let ME = null, CURRENCY = 'SRD', CATEGORIES = [], CAT_RATES = {}, PROJECTS = [], USERS = [], SETTINGS = {};
 let timer = null;
 
 // ---------- Hulpfuncties ----------
@@ -23,6 +23,9 @@ const isoToLocalParts = (iso) => {
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 };
 const localPartsToIso = (date, time) => (date && time) ? new Date(`${date}T${time}:00${TZ_OFFSET}`).toISOString() : null;
+
+function applyCategories(list) { CATEGORIES = list.map(c => c.name); CAT_RATES = Object.fromEntries(list.map(c => [c.name, c.day_rate])); }
+async function refreshMe() { const me = await api('GET', '/api/me'); setMe(me); }
 
 async function api(method, url, body) {
   const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -63,7 +66,7 @@ async function boot() {
     render();
   } catch { renderLogin(); }
 }
-function setMe(me) { ME = me.user; CURRENCY = me.currency; CATEGORIES = me.categories; SETTINGS = me.settings || {}; $('#who').innerHTML = `${esc(ME.name)} <button class="link-btn" id="logout">uitloggen</button>`; $('#logout').onclick = logout; }
+function setMe(me) { ME = me.user; CURRENCY = me.currency; applyCategories(me.categories); SETTINGS = me.settings || {}; $('#who').innerHTML = `${esc(ME.name)} <button class="link-btn" id="logout">uitloggen</button>`; $('#logout').onclick = logout; }
 async function logout() { await api('POST', '/api/logout'); ME = null; renderLogin(); }
 function render() { clearInterval(timer); if (ME.role === 'admin') renderAdmin('overzicht'); else renderClock(); }
 
@@ -395,14 +398,14 @@ async function renderUsers(body) {
       </div>
       <div class="row">
         <div><label>Rol</label><select name="role" id="uRole"><option value="werker">Werker</option><option value="aannemer">Aannemer</option><option value="admin">Beheerder</option></select></div>
-        <div id="uCatWrap"><label>Categorie</label><select name="category" id="uCat">${CATEGORIES.map(c => `<option>${c}</option>`).join('')}</select></div>
+        <div id="uCatWrap"><label>Categorie</label><select name="category" id="uCat">${CATEGORIES.map(c => `<option>${esc(c)}</option>`).join('')}</select></div>
         <div id="uDayWrap"><label>Dagloon per ${SETTINGS.hours_per_day || 8} uur (${CURRENCY})</label><input name="day_rate" id="uDay" type="number" step="0.01" placeholder="standaard van categorie"></div>
       </div>
       <div class="msg error hidden" id="userMsg"></div>
       <div class="actions"><button class="btn" type="submit">Toevoegen</button></div>
       </form></div>`;
   const roleSel = $('#uRole');
-  const catRate = () => SETTINGS[`rate_${$('#uCat').value}`] || '';
+  const catRate = () => CAT_RATES[$('#uCat').value] ?? '';
   const upd = () => { const r = roleSel.value; $('#uCatWrap').classList.toggle('hidden', r !== 'werker'); $('#uDayWrap').classList.toggle('hidden', r === 'admin'); $('#uDay').value = r === 'werker' ? catRate() : ''; };
   roleSel.onchange = upd; $('#uCat').onchange = () => { $('#uDay').value = catRate(); }; upd();
   $('#userForm').onsubmit = async (e) => {
@@ -415,7 +418,7 @@ async function renderUsers(body) {
 function userDialog(u) {
   openModal(`<h2>${esc(u.name)} <span class="pill">${esc(u.role)}</span></h2>
     <label>Naam</label><input id="eName" value="${esc(u.name)}">
-    ${u.role === 'werker' ? `<label>Categorie</label><select id="eCat">${CATEGORIES.map(c => `<option ${c === u.category ? 'selected' : ''}>${c}</option>`).join('')}</select>` : ''}
+    ${u.role === 'werker' ? `<label>Categorie</label><select id="eCat">${[...new Set([u.category, ...CATEGORIES].filter(Boolean))].map(c => `<option ${c === u.category ? 'selected' : ''}>${esc(c)}${!CATEGORIES.includes(c) ? ' (afgesloten)' : ''}</option>`).join('')}</select>` : ''}
     ${u.role !== 'admin' ? `<label>Dagloon per ${SETTINGS.hours_per_day || 8} uur (${CURRENCY})</label><input id="eDay" type="number" step="0.01" value="${u.day_rate}">` : ''}
     <label>Nieuwe pincode (leeg = ongewijzigd)</label><input id="ePin" inputmode="numeric" placeholder="4-8 cijfers">
     <label><input type="checkbox" id="eActive" ${u.active ? 'checked' : ''} style="width:auto;margin-right:8px">Actief (kan inloggen)</label>
@@ -454,7 +457,7 @@ async function renderProjects(body) {
 
 // ---------- Instellingen ----------
 async function renderSettings(body) {
-  const s = await api('GET', '/api/admin/settings');
+  const [s, cats] = await Promise.all([api('GET', '/api/admin/settings'), api('GET', '/api/admin/categories')]);
   const numField = (key, label, step = '0.25') => `<div><label>${label}</label><input data-set="${key}" type="number" step="${step}" min="0" value="${esc(s[key])}"></div>`;
   body.innerHTML = `<div class="card"><h2>Loonregels</h2>
       <div class="row">
@@ -463,16 +466,29 @@ async function renderSettings(body) {
         ${numField('break_hours', 'Pauze per dag (eigen rekening, uren)')}
         ${numField('break_after_hours', 'Pauze pas aftrekken boven (uren geklokt)')}
       </div>
-      <h3>Standaard dagloon per categorie (${esc(s.currency)} per ${esc(s.hours_per_day)} uur)</h3>
-      <p class="muted">Wordt voorgesteld bij het aanmaken van een nieuwe werker. Per persoon aan te passen onder Gebruikers; bestaande gebruikers veranderen hier niet mee.</p>
-      <div class="row">${CATEGORIES.map(c => numField(`rate_${c}`, c, '1')).join('')}</div>
       <div class="msg hidden" id="setMsg"></div>
       <div class="actions"><button class="btn" id="setSave">Opslaan</button></div>
+    </div>
+    <div class="card"><h2>Categorieën</h2>
+      <p class="muted">Het dagloon hier wordt voorgesteld bij het aanmaken van een nieuwe werker (${esc(s.currency)} per ${esc(s.hours_per_day)} uur). Bestaande werkers houden hun eigen dagloon; dat pas je aan onder Gebruikers. Hernoemen werkt direct door bij de werkers. Een afgesloten categorie is niet meer te kiezen, maar uren en werkers blijven bewaard.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Categorie</th><th class="num">Standaard dagloon</th><th class="num">Werkers</th><th>Status</th><th></th></tr>
+        ${cats.map(c => `<tr style="${c.active ? '' : 'opacity:.5'}"><td>${esc(c.name)}</td><td class="num">${money(c.day_rate)}</td><td class="num">${c.users}</td><td>${c.active ? '<span class="pill open">actief</span>' : '<span class="pill">afgesloten</span>'}</td>
+          <td class="inline-actions"><button class="btn small secondary" data-cat-edit="${c.id}">Wijzig</button><button class="btn small secondary" data-cat-toggle="${c.id}">${c.active ? 'Afsluiten' : 'Heropenen'}</button></td></tr>`).join('')}
+      </table></div>
+      <h3>Nieuwe categorie</h3>
+      <form id="catForm" class="row">
+        <div><label>Naam</label><input name="name" placeholder="bijv. Voorman" required></div>
+        <div><label>Standaard dagloon (${esc(s.currency)})</label><input name="day_rate" type="number" step="1" min="0" value="0"></div>
+        <div class="auto"><button class="btn" type="submit">Toevoegen</button></div>
+      </form>
+      <div class="msg error hidden" id="catMsg"></div>
       <h3>Mijn account</h3><button class="btn secondary" id="pinBtn">Pincode wijzigen</button>
       <h3>Hoe werkt het?</h3>
       <ul class="muted">
         <li>Werkers kiezen een project en drukken op <b>Start</b>; als ze klaar zijn op <b>Stoppen</b>. Beide momenten leggen tijd en GPS-locatie vast.</li>
         <li>Werkers kunnen meerdere keren per dag starten en stoppen, bijvoorbeeld bij het wisselen van project. Elke dienst hoort bij één project.</li>
+        <li>Categorieën (Voorman, Vakman, enz.) beheer je hierboven; nieuwe werkers krijgen het standaard dagloon van hun categorie.</li>
         <li>Iedereen heeft een dagloon voor ${esc(s.hours_per_day)} uur. Per dag gaat ${esc(s.break_hours)} uur pauze van de geklokte tijd af (alleen als iemand meer dan ${esc(s.break_after_hours)} uur heeft geklokt). Kosten = betaalde uren × dagloon ÷ ${esc(s.hours_per_day)}. Bij meerdere diensten op een dag wordt de pauze naar rato over de projecten verdeeld.</li>
         <li>De aannemer klokt zijn dag in en uit en geeft daarna op hoeveel uur hij op elk project was. Zijn kosten worden naar verhouding van die uren over de projecten verdeeld. Beheerders kunnen de verdeling achteraf aanpassen in het Overzicht.</li>
         <li>Vergeten uit te klokken? Pas de dienst aan via <b>Diensten → Wijzig</b>. Zulke diensten krijgen het label “handmatig”.</li>
@@ -484,6 +500,30 @@ async function renderSettings(body) {
     catch (err) { showMsg($('#setMsg'), err.message); }
   };
   $('#pinBtn').onclick = pinDialog;
+  const afterCat = async () => { await refreshMe(); renderAdmin('instellingen'); };
+  $('#catForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    try { await api('POST', '/api/admin/categories', f); await afterCat(); } catch (err) { showMsg($('#catMsg'), err.message); }
+  };
+  body.querySelectorAll('[data-cat-toggle]').forEach(b => b.onclick = async () => {
+    const c = cats.find(x => x.id === Number(b.dataset.catToggle));
+    try { await api('PUT', `/api/admin/categories/${c.id}`, { active: c.active ? 0 : 1 }); await afterCat(); } catch (err) { showMsg($('#catMsg'), err.message); }
+  });
+  body.querySelectorAll('[data-cat-edit]').forEach(b => b.onclick = () => {
+    const c = cats.find(x => x.id === Number(b.dataset.catEdit));
+    openModal(`<h2>Categorie wijzigen</h2>
+      <label>Naam</label><input id="ceName" value="${esc(c.name)}">
+      <label>Standaard dagloon (${CURRENCY})</label><input id="ceRate" type="number" step="1" min="0" value="${c.day_rate}">
+      <p class="muted">Hernoemen werkt door bij ${c.users} werker(s). Het dagloon geldt alleen als standaard voor nieuwe werkers.</p>
+      <div class="msg error hidden" id="ceMsg"></div>
+      <div class="actions"><button class="btn secondary" id="ceCancel">Annuleren</button><button class="btn" id="ceSave">Opslaan</button></div>`);
+    $('#ceCancel').onclick = closeModal;
+    $('#ceSave').onclick = async () => {
+      try { await api('PUT', `/api/admin/categories/${c.id}`, { name: $('#ceName').value, day_rate: $('#ceRate').value }); closeModal(); await afterCat(); }
+      catch (err) { showMsg($('#ceMsg'), err.message); }
+    };
+  });
 }
 
 boot();

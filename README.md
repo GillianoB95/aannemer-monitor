@@ -11,16 +11,17 @@ Iedereen heeft een **dagloon voor 8 uur**. Per dag gaat **1 uur pauze** (eigen r
 | Categorie | Standaard dagloon |
 |---|---|
 | Hoofdaannemer (Urrel) | SRD 5.000 |
+| Voorman | nog in te vullen (Instellingen → Categorieën) |
 | Vakman | SRD 1.600 |
 | Halfwas | SRD 1.250 |
 | Handlanger | SRD 1.000 |
 | Schilder | SRD 1.750 |
 
-Bij het aanmaken van een werker wordt het dagloon van zijn categorie voorgesteld; per persoon aan te passen.
+Bij het aanmaken van een werker wordt het dagloon van zijn categorie voorgesteld; per persoon aan te passen. Categorieën en hun standaard dagloon beheer je onder **Instellingen → Categorieën**.
 
 ## Wat kan het?
 
-**Werkers** (Vakman, Halfwas, Handlanger, Schilder)
+**Werkers** (Voorman, Vakman, Halfwas, Handlanger, Schilder; zelf uit te breiden)
 - Loggen in met gebruikersnaam + pincode op hun telefoon.
 - Kiezen een project en drukken op **Start**. Tijd + GPS-locatie worden vastgelegd.
 - Drukken op **Stoppen** als ze klaar zijn. Tijd + GPS-locatie worden opnieuw vastgelegd.

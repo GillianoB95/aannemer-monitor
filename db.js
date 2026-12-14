@@ -60,19 +60,38 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS categories (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  day_rate REAL NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1
+);
 `);
 
-export const CATEGORIES = ['Vakman', 'Halfwas', 'Handlanger', 'Schilder'];
-// Standaard dagloon per categorie (SRD per dag van 8 uur); per persoon aan te passen.
-export const DEFAULT_CATEGORY_RATES = { Vakman: 1600, Halfwas: 1250, Handlanger: 1000, Schilder: 1750 };
+// Standaardcategorieën met dagloon (SRD per dag van 8 uur). Beheerders kunnen ze in de app aanpassen en uitbreiden.
+export const DEFAULT_CATEGORIES = [
+  { name: 'Voorman', day_rate: 0 },
+  { name: 'Vakman', day_rate: 1600 },
+  { name: 'Halfwas', day_rate: 1250 },
+  { name: 'Handlanger', day_rate: 1000 },
+  { name: 'Schilder', day_rate: 1750 },
+];
 // Standaardinstellingen voor de loonberekening
 export const DEFAULT_SETTINGS = {
   currency: 'SRD',
   hours_per_day: '8',      // dagloon geldt voor dit aantal betaalde uren
   break_hours: '1',        // pauze per dag, eigen rekening (wordt van de geklokte uren afgetrokken)
   break_after_hours: '5',  // pauze alleen aftrekken als iemand die dag meer dan dit aantal uur heeft geklokt
-  ...Object.fromEntries(Object.entries(DEFAULT_CATEGORY_RATES).map(([k, v]) => [`rate_${k}`, String(v)])),
 };
+
+// Categorieën: lees ze altijd uit de database (volgorde: sort_order, dan naam).
+export function allCategories() {
+  return db.prepare('SELECT * FROM categories ORDER BY sort_order, name').all();
+}
+export function categoryNames(onlyActive = false) {
+  return allCategories().filter(c => !onlyActive || c.active).map(c => c.name);
+}
 
 export function hashPin(pin) {
   const salt = randomBytes(16).toString('hex');
@@ -101,3 +120,17 @@ if (userCount === 0) {
 }
 const insSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSetting.run(k, v);
+
+// Categorieën vullen als de tabel nog leeg is. Een eerder in Instellingen opgeslagen dagloon (rate_<naam>) wordt overgenomen.
+if (db.prepare('SELECT COUNT(*) AS n FROM categories').get().n === 0) {
+  const insCat = db.prepare('INSERT INTO categories (name, day_rate, sort_order) VALUES (?, ?, ?)');
+  DEFAULT_CATEGORIES.forEach((c, i) => {
+    const old = db.prepare('SELECT value FROM settings WHERE key = ?').get(`rate_${c.name}`);
+    insCat.run(c.name, old ? Number(old.value) || c.day_rate : c.day_rate, i + 1);
+  });
+  // Categorieën die gebruikers al hebben maar die niet in de standaardlijst staan, ook bewaren.
+  for (const r of db.prepare(`SELECT DISTINCT category FROM users WHERE category IS NOT NULL AND category NOT IN (SELECT name FROM categories)`).all()) {
+    insCat.run(r.category, 0, 99);
+  }
+  db.prepare(`DELETE FROM settings WHERE key LIKE 'rate_%'`).run();
+}

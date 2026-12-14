@@ -12,7 +12,7 @@ Urenregistratie met GPS voor de hoofdaannemer en zijn werkers in Suriname, verde
 
 | Wie | Wat |
 |---|---|
-| **Werkers** (Vakman, Halfwas, Handlanger, Schilder) | Loggen in op hun telefoon, kiezen een project, drukken op **Start**. Als ze klaar zijn drukken ze op **Stoppen**. Beide momenten leggen tijd en GPS-locatie vast. Ze kunnen dit meerdere keren per dag doen, of met **Wissel van project** direct naar een ander project. |
+| **Werkers** (Voorman, Vakman, Halfwas, Handlanger, Schilder; zelf uit te breiden) | Loggen in op hun telefoon, kiezen een project, drukken op **Start**. Als ze klaar zijn drukken ze op **Stoppen**. Beide momenten leggen tijd en GPS-locatie vast. Ze kunnen dit meerdere keren per dag doen, of met **Wissel van project** direct naar een ander project. |
 | **Hoofdaannemer (Urrel)** | Klokt zijn dag in en uit met GPS. Na het stoppen vult hij in hoeveel uur hij op elk project was. |
 | **Beheerders** (de partijen) | Zien per periode en per project de uren en kosten, met kaartlinks naar de GPS-locaties. Beheren gebruikers, daglonen, projecten en loonregels. Kunnen diensten corrigeren en een CSV-export maken. |
 
@@ -23,11 +23,12 @@ Urenregistratie met GPS voor de hoofdaannemer en zijn werkers in Suriname, verde
 - **Kosten = betaalde uren × dagloon ÷ 8.**
 - Werkt iemand op twee projecten op een dag, dan wordt de pauze naar rato over die projecten verdeeld.
 - De kosten van de hoofdaannemer worden over de projecten verdeeld naar verhouding van de uren die hij zelf per project opgeeft.
-- Alle regels zijn aan te passen onder **Instellingen**.
+- Alle regels zijn aan te passen onder **Instellingen**. Daar beheer je ook de **categorieën**: toevoegen, hernoemen, standaard dagloon wijzigen of afsluiten.
 
 | Categorie | Standaard dagloon |
 |---|---|
 | Hoofdaannemer (Urrel) | SRD 5.000 |
+| Voorman | nog in te vullen (Instellingen → Categorieën) |
 | Vakman | SRD 1.600 |
 | Halfwas | SRD 1.250 |
 | Handlanger | SRD 1.000 |
@@ -97,7 +98,7 @@ Onder "Laatste diensten" ziet iedereen zijn eigen diensten van de afgelopen drie
 
 **Gebruikers / Projecten / Instellingen**
 - Projecten kun je toevoegen, hernoemen en afsluiten (afgesloten projecten zijn niet meer te kiezen, maar de uren blijven in de rapporten).
-- Instellingen: valuta, uren per dagloon, pauzeregel en standaard daglonen per categorie.
+- Instellingen: valuta, uren per dagloon, pauzeregel, en het beheer van categorieën (toevoegen, hernoemen, standaard dagloon, afsluiten). Hernoemen werkt direct door bij de werkers; een afgesloten categorie is niet meer te kiezen, maar bestaande uren en werkers blijven bewaard.
 
 Alle tijden zijn in Surinaamse tijd (America/Paramaribo).
 
